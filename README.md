@@ -1,119 +1,133 @@
-# VocalFlow
+# VocalFlow Windows Port (React + Node.js)
 
-A lightweight macOS menu bar app that lets you dictate into any text field — anywhere on your Mac — using a hold-to-record hotkey.
+This repository now includes a Windows-compatible rebuild of the original macOS-only Swift app.
 
-Hold a key → speak → release → text appears at your cursor.
+The new implementation runs on Windows with Node.js and a browser.
 
-## How it works
+## Project Objective
 
-1. Hold the configured hotkey (e.g. Right Option)
-2. Speak
-3. Release — the transcript is injected at your cursor via simulated paste
+- Recreate the core dictation workflow from the original app
+- Port Deepgram + Groq business logic out of macOS-only Swift UI
+- Add dashboard balances for Deepgram and Grok
+- Keep code modular with a clean full-stack structure
 
-Audio is streamed in real-time to [Deepgram](https://deepgram.com) for transcription. Optionally, the raw transcript is passed through [Groq](https://groq.com) for spelling correction, grammar correction, code-mix transliteration, or translation before injection.
+## What Was Ported From Swift
 
-## Features
+Business and API behavior extracted from the Swift codebase:
 
-- **Hold-to-record hotkey** — configurable: Right Option, Left Option, Right/Left Command, or Fn
-- **Real-time streaming ASR** — powered by Deepgram's WebSocket API
-- **Post-processing via Groq LLM**
+- Hold-to-record dictation flow
+- Deepgram model fetch + transcription
+- Groq post-processing options:
   - Spelling correction
   - Grammar correction
-  - Code-mix transliteration (Hinglish, Tanglish, Spanglish, and 13 more)
-  - Translation to any target language
-- **Works in any app** — text is injected via simulated Cmd+V
-- **Menu bar app** — no Dock icon, minimal footprint
-- **API keys stored in Keychain** — never written to disk in plaintext
+  - Code-mix transliteration
+  - Target-language conversion
+- Transcript insertion intent (implemented as in-app cursor insertion in dashboard textarea)
 
-## Requirements
+Ignored intentionally:
 
-- macOS 13 Ventura or later
-- [Deepgram API key](https://console.deepgram.com/signup) (free tier available)
-- [Groq API key](https://console.groq.com) (optional, for post-processing)
-- Xcode Command Line Tools or Xcode (to build from source)
+- macOS UI/AppKit/SwiftUI specifics
+- macOS-only global hotkey and system-wide paste injection implementation details
 
-## Installation (Pre-built)
+## Added Features
 
-Download the latest `VocalFlow.app.zip` from the [Releases](../../releases) page, unzip it, and move it to `/Applications`.
+- Required endpoint: `GET /api/deepgram-balance`
+- Grok balance endpoint with fallback behavior:
+  - Live xAI Management API lookup when credentials are present
+  - Mock placeholder response when credentials/endpoint are unavailable
+- Dashboard cards for both balances
 
-Because VocalFlow is not notarized by Apple, macOS will block it on first launch with a *"cannot be opened because the developer cannot be verified"* warning. Run this one-time command to clear the quarantine flag:
+## Tech Stack
 
-```bash
-xattr -dr com.apple.quarantine /Applications/VocalFlow.app
-```
+- Frontend: React + Vite
+- Backend: Node.js + Express
+- Config: `.env` via `config/env.js`
 
-Then open it normally. You will not need to run this again.
+## Project Structure
 
-> **Why is this needed?** macOS Gatekeeper flags apps downloaded from the internet that aren't signed with a paid Apple Developer certificate. The command above removes that flag — it does not disable any security globally.
-
----
-
-## Build & Run
-
-```bash
-# Build release .app bundle
-./build.sh
-
-# Launch
-open VocalFlow.app
-```
-
-After launch, grant permissions when prompted:
-- **Microphone** — for audio capture
-- **Accessibility** — for global hotkey detection and text injection
-
-> After every rebuild, you must re-grant Accessibility permission in
-> System Settings → Privacy & Security → Accessibility.
-
-### Run with logs (for development)
-
-```bash
-# Run the binary directly — stdout/stderr appear in the terminal
-./VocalFlow.app/Contents/MacOS/VocalFlow
-
-# Or build a debug binary and run via Swift
-swift run
-
-# Stream system logs for a running instance
-log stream --predicate 'process == "VocalFlow"' --level debug
+```text
+/client                React frontend
+/server                Express runtime + server tests
+/config                Shared environment config loader
+/routes                API route modules
+/controllers           API logic handlers
+/services              External API service integrations
+/Sources/VocalFlow     Original Swift source (reference only)
 ```
 
 ## Setup
 
-1. Click the VocalFlow icon in the menu bar → **Settings**
-2. Paste your **Deepgram API key** and click **Save**, then **Fetch Models**
-3. Choose a model and language
-4. (Optional) Paste your **Groq API key**, fetch models, and enable any post-processing options
-5. Choose your preferred hotkey
-6. Start dictating
+1. Install dependencies:
 
-## Project Structure
-
-```
-Sources/VocalFlow/
-├── main.swift              # Entry point
-├── AppDelegate.swift       # App lifecycle
-├── AppState.swift          # Shared state, settings persistence
-├── HotkeyManager.swift     # Global modifier-key monitor
-├── AudioEngine.swift       # Microphone capture (AVAudioEngine)
-├── DeepgramService.swift   # WebSocket streaming to Deepgram
-├── GroqService.swift       # LLM post-processing via Groq
-├── TextInjector.swift      # Clipboard-based text injection
-├── MenuBarController.swift # Menu bar icon and popover
-├── SettingsView.swift      # SwiftUI settings panel
-├── PermissionsManager.swift# Microphone & Accessibility permissions
-└── KeychainService.swift   # Secure API key storage
+```bash
+npm install
 ```
 
-## Contributing
+2. Create `.env`:
 
-Pull requests are welcome. For significant changes, open an issue first to discuss what you'd like to change.
+```bash
+copy .env.example .env
+```
 
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Commit your changes
-4. Open a pull request
+3. Add keys in `.env`:
 
-## License
+```env
+DEEPGRAM_API_KEY=your_deepgram_key_here
+GROQ_API_KEY=your_groq_key_here
+XAI_MANAGEMENT_API_KEY=
+XAI_TEAM_ID=
+DEEPGRAM_PROJECT_ID=
+PORT=8080
+CLIENT_ORIGIN=http://localhost:5173
+```
 
-[MIT](LICENSE)
+4. Run frontend and backend together:
+
+```bash
+npm run dev
+```
+
+5. Open:
+
+- [http://localhost:5173](http://localhost:5173)
+
+## API Endpoints
+
+- `GET /api/health`
+- `GET /api/deepgram/models`
+- `POST /api/deepgram/transcribe`
+- `GET /api/deepgram/balance`
+- `GET /api/deepgram-balance` (required explicit route)
+- `GET /api/groq/models`
+- `POST /api/groq/process`
+- `GET /api/groq/balance`
+- `GET /api/grok-balance`
+
+## UI Features
+
+- Deepgram balance card
+- Grok balance card
+- Hold-to-record button and Space key hold-to-record
+- Deepgram model/language selection
+- Groq model selection
+- Correction/transformation toggles
+- Raw transcript + final transcript output
+- In-app text injection target area
+
+## Testing
+
+Run backend tests:
+
+```bash
+npm run test
+```
+
+Current tests validate formatter/parsing helpers used by API integrations.
+
+## Submission Checklist
+
+- Clean source layout in `client/`, `server/`, `config/`, `routes/`, `controllers/`
+- `node_modules` excluded by `.gitignore`
+- README includes setup, env vars, endpoints, features
+- Add dashboard screenshots before final GitHub submission
+

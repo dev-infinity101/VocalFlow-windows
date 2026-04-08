@@ -13,6 +13,19 @@ DerivedData/
 *.o
 *.d
 
+# Node / React
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+.vite/
+coverage/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
 # macOS
 .DS_Store
 .AppleDouble
